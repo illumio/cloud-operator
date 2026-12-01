@@ -46,6 +46,13 @@ helm uninstall illumio --namespace illumio-cloud
 ```
 This will delete all the resources associated with the `illumio` release from the `illumio-cloud` namespace.
 
+Helm does not manage the `clustercreds` Secret, in which cloud-operator stores the credentials of the cluster, and does not delete it. Delete it by hand:
+
+```
+kubectl delete secret clustercreds --namespace illumio-cloud
+```
+If you install cloud-operator again without deleting this Secret, cloud-operator uses the credentials in it and does not onboard the cluster again.
+
 ### Prerequisites
 - go version v1.22.2+
 - Kubernetes v1.30+ cluster.
@@ -100,6 +107,8 @@ helm install illumio --namespace illumio-cloud oci://ghcr.io/illumio/charts/clou
 
 2. Ensure that the proxy server is accessible from the environment where the Cloud Operator is running.
 
+3. Optionally, set `env.noProxy` in the Helm values to a comma-separated list of hosts, domains, IP addresses and CIDRs that must be reached directly. It sets the `NO_PROXY` environment variable.
+
 ### Behavior
 
 - **HTTP Requests**:
@@ -107,7 +116,100 @@ helm install illumio --namespace illumio-cloud oci://ghcr.io/illumio/charts/clou
   - The `http.ProxyFromEnvironment` function is used to determine the proxy settings.
 
 - **gRPC Requests**:
-  - All gRPC requests will also respect the `HTTPS_PROXY` environment variable.
+  - gRPC requests to CloudSecure respect the `HTTPS_PROXY` environment variable.
+  - Hubble Relay is always reached directly, without the proxy.
+
+- **Kubernetes API Requests**:
+  - Requests to the Kubernetes API server never use the proxy from the environment, so the API server does not need to be listed in `NO_PROXY`.
+
+## Calico Enterprise Flow Collection
+
+On clusters running Calico Enterprise, the Cloud Operator receives network flows from Calico Enterprise's LogCollector over syslog. At startup, the operator uses this collector when the `default` Installation (`operator.tigera.io/v1`) has `spec.variant: TigeraSecureEnterprise` and the `tigera-secure` LogCollector has a syslog store that sends `Flows` logs, and then listens for syslog on TCP port 6514. Otherwise it continues detecting other flow sources, such as the AWS VPC CNI.
+
+Calico Enterprise does not send flows to the operator by default. Two settings are required on the Calico side.
+
+### 1. Send flow logs to the operator
+
+Add a syslog store to the LogCollector that points at the operator's Service:
+
+```
+kubectl patch logcollector tigera-secure --type merge -p '{
+  "spec": {
+    "additionalStores": {
+      "syslog": {
+        "endpoint": "tcp://<release>-cloud-operator.<namespace>.svc.cluster.local:6514",
+        "logTypes": ["Flows"],
+        "packetSize": 8192
+      }
+    }
+  }
+}'
+```
+
+- `endpoint`: the operator's Service, for example `tcp://illumio-cloud-operator.illumio-cloud.svc.cluster.local:6514` for release `illumio` in namespace `illumio-cloud`.
+- `logTypes`: `Flows` only. If it also lists `Audit` or `DNS`, the operator discards those records and counts them in `calico_records_dropped`.
+- `packetSize`: flow records are larger than the default of 1024 bytes and are cut off at that size, so set at least 8192.
+
+The LogCollector can send logs to only one syslog server (`spec.additionalStores.syslog`), and it must be the operator.
+
+### 2. Disable flow log aggregation
+
+By default, Calico Enterprise aggregates flow logs and leaves out IP addresses and source ports, so the operator cannot build a five-tuple from them. Set the aggregation level to 0 for allowed and denied flows:
+
+```
+kubectl patch felixconfiguration default --type merge -p '{
+  "spec": {
+    "flowLogsFileAggregationKindForAllowed": 0,
+    "flowLogsFileAggregationKindForDenied": 0
+  }
+}'
+```
+
+### TLS (optional)
+
+The operator accepts plain-text syslog by default. To encrypt the flow logs, provide a certificate in a Secret named `cloud-operator-syslog-tls` in the operator's namespace, make Calico Enterprise trust its CA, and set `encryption: TLS` in the LogCollector's syslog store. The operator reads the certificate on each new connection, so a created or renewed Secret is used without a restart.
+
+**On OpenShift**, OpenShift's service CA creates and renews the `cloud-operator-syslog-tls` Secret automatically. Make Calico Enterprise trust OpenShift's service CA:
+
+```
+kubectl get configmap openshift-service-ca.crt -n tigera-operator -o jsonpath='{.data.service-ca\.crt}' > service-ca.crt
+kubectl create configmap syslog-ca -n tigera-operator --from-file=tls.crt=service-ca.crt
+```
+
+When OpenShift renews its service CA, update the `syslog-ca` ConfigMap the same way.
+
+**On other clusters**, create the Secret with a certificate for the operator Service's DNS names, `<release>-cloud-operator.<namespace>.svc` and `<release>-cloud-operator.<namespace>.svc.cluster.local`:
+
+```
+kubectl create secret tls cloud-operator-syslog-tls -n <namespace> --cert=tls.crt --key=tls.key
+```
+
+Then add the certificate's CA to Calico Enterprise:
+
+```
+kubectl create configmap syslog-ca -n tigera-operator --from-file=tls.crt=<ca.crt>
+```
+
+To renew the certificate, update the Secret before the certificate expires.
+
+To reject plain-text connections, set `calico.syslogTLS.required: true`.
+
+### Helm values
+
+| Value | Default | Description |
+|---|---|---|
+| `env.syslogCollectorPort` | `6514` | TCP port the operator listens on for syslog. Must match the LogCollector `endpoint`. |
+| `calico.syslogTLS.required` | `false` | Accept TLS connections only. The certificate is read from the `cloud-operator-syslog-tls` Secret. |
+
+### Troubleshooting
+
+- The operator logs `Using Calico Enterprise flow collector` at startup when it detects Calico Enterprise with a syslog store configured.
+- A warning `Calico Enterprise detected, but its LogCollector has no syslog store` (or `does not send Flows logs`) means step 1 is missing or incomplete. The operator checks this only at startup: apply step 1, then restart the operator.
+- A warning `Failed to read the Calico Enterprise LogCollector` means the operator could not check the syslog store, for example because its RBAC does not allow reading `logcollectors`. The warning includes the error. Fix it, then restart the operator.
+- A warning that the syslog endpoint `does not use the operator's syslog port` means the LogCollector's `endpoint` port differs from `env.syslogCollectorPort`.
+- The `Stream statistics` log line includes `calico_records_dropped`, the number of syslog records that could not be turned into flows.
+- A warning `Calico Enterprise is sending aggregated flow logs ...` means flow log aggregation is still enabled. Apply step 2.
+- If `flows_received` stays at 0 and no records are dropped, check that the LogCollector's syslog `endpoint` points at the operator's Service and port.
 
 
 # IPFIX Template Sets ConfigMap
@@ -120,15 +222,22 @@ The ConfigMap `ipfix-template-sets.yaml` contains binary data required for IPFIX
 
 ## Steps to Obtain the Binary Data
 
-1. **Generate the Binary File**:
-   - Modify the OVN-K collector code manually to output the IPFIX message that contains the template set received from Open vSwitch to a local volume mount.
+Open vSwitch defines one template for each combination of L2, L3 and L4 protocols, tunneling and flow direction: 88 templates in total. It also defines one options template, for its exporter statistics. It limits each IPFIX message to about 1024 bytes, so it exports its templates as several messages (18 for the templates and 1 for the options template, as of Open vSwitch 3.5), and sends them again every 10 minutes by default. The operator preloads a single IPFIX message, so the templates of all those messages are merged into one message: one template set followed by the options template set.
+
+The template definitions and IDs are the same in Open vSwitch 2.9 and later, so the file does not depend on the cluster.
+
+1. **Capture the template messages**:
    - Configure OVN-K to export flows to the collector.
+   - On a node, capture the IPFIX messages that contain template sets for more than 10 minutes, for example from a debug pod (`oc debug node/<node>`):
+     ```
+     timeout 690 tcpdump -i any -w templates.pcap 'udp dst port 4739 and (udp[24:2] = 2 or udp[24:2] = 3)'
+     ```
 
-2. **Save the Binary File**:
-   - The extracted binary data was saved to a file named `openvswitch.bin`.
+2. **Merge the templates into one message**:
+   - Copy the template records of all the captured messages into one template set, followed by the options template set, in one IPFIX message, and save it as `internal/controller/ovn_template_sets/openvswitch.bin`.
 
-3. **Create the ConfigMap**:
-   - Encode the contents of the file in base-64 and add it into the ConfigMap as the `binaryData` field.
+3. **Update the ConfigMap**:
+   - Encode the contents of `openvswitch.bin` in base-64 and set it as the `binaryData` field of the ConfigMap in `cloud-operator/templates/ipfix-template-sets.yaml`.
    - Example ConfigMap YAML:
      ```yaml
      apiVersion: v1

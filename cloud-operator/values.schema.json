@@ -30,6 +30,19 @@
                 }
             }
         },
+        "calico": {
+            "type": "object",
+            "properties": {
+                "syslogTLS": {
+                    "type": "object",
+                    "properties": {
+                        "required": {
+                            "type": "boolean"
+                        }
+                    }
+                }
+            }
+        },
         "cilium": {
             "type": "object",
             "properties": {
@@ -95,6 +108,9 @@
                 "ipfixCollectorPort": {
                     "type": "integer"
                 },
+                "noProxy": {
+                    "type": "string"
+                },
                 "onboardingEndpoint": {
                     "type": "string"
                 },
@@ -128,6 +144,9 @@
                             "type": "string"
                         }
                     }
+                },
+                "syslogCollectorPort": {
+                    "type": "integer"
                 },
                 "tlsSkipVerify": {
                     "type": "boolean"

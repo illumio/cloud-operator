@@ -35,10 +35,27 @@ resources:
     cpu: 250m
     memory: 256Mi
 
+# The credentials of this cluster, stored in the clustercreds Secret.
+# By default, leave clientId and clientSecret empty: cloud-operator onboards the
+# cluster with onboardingSecret, creates the clustercreds Secret and stores the
+# credentials in it. The chart then does not render the Secret, so deploying
+# again, including with "helm template" or a GitOps tool, keeps the credentials.
+#
+# In this case Helm does not manage the clustercreds Secret, and "helm uninstall"
+# does not delete it. Delete it by hand when you uninstall the release:
+#   kubectl delete secret clustercreds --namespace <namespace>
+# If you install cloud-operator again without deleting it, cloud-operator uses
+# the credentials in the Secret and does not onboard the cluster again.
 clusterCredsSecret:
+  # Credentials of a cluster that is already onboarded. If set, the chart
+  # renders the clustercreds Secret with them, unless the Secret already exists.
   clientId: ""
   clientSecret: ""
+  # If true, the chart never renders the clustercreds Secret.
   disableSecretCreation: false
+  # If true, the chart always renders the clustercreds Secret with clientId and
+  # clientSecret, and replaces an existing Secret. With empty credentials, this
+  # erases the credentials and cloud-operator onboards the cluster again.
   forceSecretCreation: false
 
 onboardingSecret:
@@ -59,10 +76,64 @@ cluster:
 cilium:
   # The namespaces in which Cilium may be deployed.
   # cloud-operator will search for the Hubble Relay service in each namespace,
-  # in this order.
+  # in this order: kube-system for Cilium installed with its Helm chart,
+  # gke-managed-dpv2-observability for GKE Dataplane V2, and cilium for Cilium
+  # installed with its OLM operator on OpenShift.
   namespaces:
     - kube-system
     - gke-managed-dpv2-observability
+    - cilium
+
+calico:
+  # TLS for the Calico Enterprise syslog collector. Optional: without a
+  # certificate, the collector accepts plain-text syslog only.
+  #
+  # The collector serves the certificate in the Secret named
+  # cloud-operator-syslog-tls in the operator's namespace, if that Secret
+  # exists. With a certificate, the collector accepts both TLS and plain-text
+  # connections; set required to true to accept TLS only.
+  #
+  # On OpenShift, OpenShift's service-ca creates and renews this Secret
+  # automatically. The LogCollector must trust OpenShift's service CA: copy it
+  # from the openshift-service-ca.crt ConfigMap (key service-ca.crt) to the
+  # syslog-ca ConfigMap in the tigera-operator namespace (key tls.crt), and copy
+  # it again when OpenShift renews its service CA.
+  #
+  # Elsewhere, create the Secret yourself, of type kubernetes.io/tls.
+  #
+  # Certificate requirements:
+  # - Subject Alternative Names: the DNS names of the operator Service,
+  #   <service>.<namespace>.svc and <service>.<namespace>.svc.cluster.local,
+  #   for example illumio-cloud-operator.illumio-cloud.svc for release illumio
+  #   in namespace illumio-cloud. The common name (CN) is not used.
+  # - Extended key usage: server authentication.
+  # - Issuer: a CA that the LogCollector trusts. Add the CA certificate to the
+  #   syslog-ca ConfigMap in the tigera-operator namespace, under the tls.crt
+  #   key. Public CAs do not issue certificates for .svc names.
+  #
+  # The Secret holds the PEM-encoded certificate, followed by any intermediate
+  # CA certificates, under tls.crt, and the PEM-encoded private key under
+  # tls.key:
+  #
+  #   apiVersion: v1
+  #   kind: Secret
+  #   metadata:
+  #     name: cloud-operator-syslog-tls
+  #     namespace: illumio-cloud
+  #   type: kubernetes.io/tls
+  #   data:
+  #     tls.crt: <base64-encoded certificate chain>
+  #     tls.key: <base64-encoded private key>
+  #
+  # Or create it from the certificate and key files:
+  #
+  #   kubectl create secret tls cloud-operator-syslog-tls -n illumio-cloud --cert=tls.crt --key=tls.key
+  #
+  # The collector reads the certificate on each new connection, so a created or
+  # renewed Secret is used without restarting the operator. Outside OpenShift,
+  # renew the certificate in the Secret before it expires.
+  syslogTLS:
+    required: false
 
 openshift:
   # The namespace in which OVN-k is deployed.
@@ -157,6 +228,20 @@ env:
   # only listens on this port if it detects at startup that OVN-k is installed.
   # UDP 4739 is the standard port for IPFIX over UDP and should not be changed.
   ipfixCollectorPort: 4739
+
+  # A comma-separated list of hosts, domains, IP addresses and CIDRs that
+  # cloud-operator connects to directly instead of through httpsProxy, e.g.
+  # "10.0.0.0/8,.svc,.cluster.local". Only used if httpsProxy is set.
+  # cloud-operator never uses the proxy to connect to the Kubernetes API server,
+  # so it does not need to be listed here.
+  noProxy: ""
+
+  # The TCP port on which cloud-operator receives syslog flow logs from Calico
+  # Enterprise's LogCollector. cloud-operator only listens on this port if it
+  # detects at startup that Calico Enterprise is installed. The collector
+  # accepts plain-text syslog, and TLS when the cloud-operator-syslog-tls
+  # Secret exists (see calico.syslogTLS).
+  syslogCollectorPort: 6514
 
   # The API URL used by cloud-operator to onboard itself if onboardingSecret
   # is set and clusterCredsSecret is not set.
