@@ -1,5 +1,5 @@
 # Build the manager binary
-FROM golang:1.27.3-trixie AS builder
+FROM golang:1.27.4-trixie AS builder
 ARG VERSION=dev
 ARG TARGETOS
 ARG TARGETARCH
