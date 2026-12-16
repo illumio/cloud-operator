@@ -24,13 +24,10 @@ const (
 	IPv6 = "ipv6"
 )
 
-// Errors for Falco flow parsing.
+// Errors for flow parsing.
 var (
-	ErrFalcoEventIsNotFlow   = errors.New("ignoring falco event, not a network flow")
-	ErrFalcoIncompleteL3Flow = errors.New("ignoring incomplete falco l3 network flow")
-	ErrFalcoIncompleteL4Flow = errors.New("ignoring incomplete falco l4 network flow")
-	ErrFalcoInvalidPort      = errors.New("ignoring incomplete falco flow due to bad ports")
-	ErrFalcoTimestamp        = errors.New("incomplete or incorrectly formatted timestamp found in Falco flow")
+	ErrIncompleteL3Flow = errors.New("ignoring incomplete l3 network flow")
+	ErrIncompleteL4Flow = errors.New("ignoring incomplete l4 network flow")
 )
 
 // FlowSink is the interface for caching network flows.
@@ -55,7 +52,7 @@ func CreateLayer3Message(source string, destination string, ipVersion string) (*
 		return &pb.IP{Source: source, Destination: destination, IpVersion: pb.IPVersion_IP_VERSION_IPV6}, nil
 	default:
 		// If this is IPVersion_IP_VERSION_IP_NOT_USED_UNSPECIFIED we want to drop this packet.
-		return nil, ErrFalcoIncompleteL3Flow
+		return nil, ErrIncompleteL3Flow
 	}
 }
 
@@ -108,5 +105,5 @@ func CreateLayer4Message(proto string, srcPort, dstPort uint32, ipVersion string
 	default:
 	}
 
-	return nil, ErrFalcoIncompleteL4Flow
+	return nil, ErrIncompleteL4Flow
 }

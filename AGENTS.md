@@ -28,7 +28,6 @@ internal/controller/
 │   ├── flows/         # Network flows stream
 │   │   ├── cache/       # Flow aggregation
 │   │   ├── cilium/      # Cilium/Hubble collector
-│   │   ├── falco/       # Falco collector
 │   │   ├── ovnk/        # OVN-Kubernetes collector
 │   │   ├── awsvpccni/   # Standard AWS VPC CNI collector
 │   │   └── awsautomode/ # EKS Auto Mode collector

@@ -22,7 +22,7 @@ ENVTEST_K8S_VERSION=1.36.0 go test -tags envtest ./internal/controller/reconcile
 ```
 internal/controller/
 ├── auth/             # OAuth2 authentication, cluster onboarding
-├── collector/        # Flow collectors (Cilium, Falco, OVN-K, AWS VPC CNI)
+├── collector/        # Flow collectors (Cilium, OVN-K, AWS VPC CNI)
 ├── stream/           # gRPC stream management (core package)
 │   ├── manager.go    # Entry point: ConnectStreams()
 │   ├── interfaces.go # StreamClient, StreamClientFactory interfaces
@@ -31,7 +31,6 @@ internal/controller/
 │   ├── flows/        # Network flows stream
 │   │   ├── cache/      # Flow cache for aggregation/eviction
 │   │   ├── cilium/     # Cilium/Hubble flow collector
-│   │   ├── falco/      # Falco flow collector
 │   │   ├── ovnk/       # OVN-Kubernetes flow collector
 │   │   └── awsvpccni/  # AWS VPC CNI flow collector
 │   ├── logs/         # Log stream (factory + client)

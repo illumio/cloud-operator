@@ -28,7 +28,7 @@ var _ stream.StreamClientFactory = (*FlowCollectorStreamFactory)(nil)
 // This allows flow collectors to be managed by the stream manager like other streams.
 type FlowCollectorStreamFactory struct {
 	Factory       CollectorFactory
-	CollectorName string // e.g., "Cilium", "OVN-K", "Falco", "AWS-VPC-CNI"
+	CollectorName string // e.g., "Cilium", "OVN-K", "AWS-VPC-CNI"
 }
 
 // NewStreamClient creates a flow collector and wraps it as a StreamClient.
@@ -56,7 +56,7 @@ type flowCollectorAdapter struct {
 }
 
 // collectorFactoryFunc wraps a function to implement CollectorFactory.
-// This allows subpackage factories (cilium, falco, ovnk, awsvpccni) to be used as CollectorFactory
+// This allows subpackage factories (cilium, ovnk, awsvpccni) to be used as CollectorFactory
 // without importing the flows package (which would create an import cycle).
 type collectorFactoryFunc func(ctx context.Context) (Collector, error)
 
