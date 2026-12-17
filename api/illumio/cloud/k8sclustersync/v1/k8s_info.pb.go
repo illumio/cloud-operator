@@ -37,6 +37,10 @@ const (
 	// Indicates that the Cilium CNI plugin is deployed with Hubble Relay and is used for collecting network flows.
 	FlowCollector_FLOW_COLLECTOR_CILIUM FlowCollector = 2
 	// Indicates that Falco is deployed and configured for collecting network flows.
+	// TODO: Once no onboarded operator reports this value and the backend has dropped
+	// Falco support, replace it with `reserved 3; reserved "FLOW_COLLECTOR_FALCO";`.
+	//
+	// Deprecated: Marked as deprecated in illumio/cloud/k8sclustersync/v1/k8s_info.proto.
 	FlowCollector_FLOW_COLLECTOR_FALCO FlowCollector = 3
 	// Indicates that OVN-Kubernetes is deployed and configured for collecting network flows.
 	FlowCollector_FLOW_COLLECTOR_OVNK FlowCollector = 4
@@ -10170,12 +10174,12 @@ const file_illumio_cloud_k8sclustersync_v1_k8s_info_proto_rawDesc = "" +
 	"\x17create_or_update_object\x18\x01 \x01(\v2?.illumio.cloud.k8sclustersync.v1.ConfiguredKubernetesObjectDataH\x00R\x14createOrUpdateObject\x12h\n" +
 	"\rdelete_object\x18\x03 \x01(\v2A.illumio.cloud.k8sclustersync.v1.DeleteConfiguredKubernetesObjectH\x00R\fdeleteObjectB\n" +
 	"\n" +
-	"\bmutationJ\x04\b\x02\x10\x03*\xe0\x01\n" +
+	"\bmutationJ\x04\b\x02\x10\x03*\xe4\x01\n" +
 	"\rFlowCollector\x12\x1e\n" +
 	"\x1aFLOW_COLLECTOR_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17FLOW_COLLECTOR_DISABLED\x10\x01\x12\x19\n" +
-	"\x15FLOW_COLLECTOR_CILIUM\x10\x02\x12\x18\n" +
-	"\x14FLOW_COLLECTOR_FALCO\x10\x03\x12\x17\n" +
+	"\x15FLOW_COLLECTOR_CILIUM\x10\x02\x12\x1c\n" +
+	"\x14FLOW_COLLECTOR_FALCO\x10\x03\x1a\x02\b\x01\x12\x17\n" +
 	"\x13FLOW_COLLECTOR_OVNK\x10\x04\x12\x1e\n" +
 	"\x1aFLOW_COLLECTOR_AWS_VPC_CNI\x10\x05\x12$\n" +
 	" FLOW_COLLECTOR_CALICO_ENTERPRISE\x10\a*\x8c\x01\n" +

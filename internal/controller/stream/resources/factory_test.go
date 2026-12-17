@@ -26,7 +26,7 @@ func TestFactory_FlowCollectorType(t *testing.T) {
 	}{
 		{"Cilium", pb.FlowCollector_FLOW_COLLECTOR_CILIUM},
 		{"OVNK", pb.FlowCollector_FLOW_COLLECTOR_OVNK},
-		{"Falco", pb.FlowCollector_FLOW_COLLECTOR_FALCO},
+		{"AWSVPCCNI", pb.FlowCollector_FLOW_COLLECTOR_AWS_VPC_CNI},
 		{"Unspecified", pb.FlowCollector_FLOW_COLLECTOR_UNSPECIFIED},
 	}
 

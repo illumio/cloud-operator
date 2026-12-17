@@ -176,7 +176,7 @@ func ParseAWSVPCCNIFlowLog(line string) (*pb.FiveTupleFlow, error) {
 		return nil, ErrAWSVPCCNIInvalidProtocol
 	}
 
-	// Parse timestamp - drop flows without valid timestamps (consistent with Cilium/Falco)
+	// Parse timestamp - drop flows without valid timestamps (consistent with Cilium)
 	if log.Timestamp == "" {
 		return nil, ErrAWSVPCCNIInvalidTimestamp
 	}
