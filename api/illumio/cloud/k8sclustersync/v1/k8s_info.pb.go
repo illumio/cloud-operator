@@ -37,6 +37,8 @@ const (
 	// Indicates that the Cilium CNI plugin is deployed with Hubble Relay and is used for collecting network flows.
 	FlowCollector_FLOW_COLLECTOR_CILIUM FlowCollector = 2
 	// Indicates that Falco is deployed and configured for collecting network flows.
+	// TODO: Once no onboarded operator reports this value and the backend has dropped
+	// Falco support, replace it with `reserved 3; reserved "FLOW_COLLECTOR_FALCO";`.
 	//
 	// Deprecated: Marked as deprecated in illumio/cloud/k8sclustersync/v1/k8s_info.proto.
 	FlowCollector_FLOW_COLLECTOR_FALCO FlowCollector = 3
