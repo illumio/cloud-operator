@@ -1119,7 +1119,7 @@ enum FlowCollector {
   // Indicates that the Cilium CNI plugin is deployed with Hubble Relay and is used for collecting network flows.
   FLOW_COLLECTOR_CILIUM = 2;
   // Indicates that Falco is deployed and configured for collecting network flows.
-  FLOW_COLLECTOR_FALCO = 3;
+  FLOW_COLLECTOR_FALCO = 3 [deprecated = true];
   // Indicates that OVN-Kubernetes is deployed and configured for collecting network flows.
   FLOW_COLLECTOR_OVNK = 4;
   // Indicates that AWS VPC CNI is deployed with Network Policy Agent for collecting network flows.
