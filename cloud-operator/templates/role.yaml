@@ -39,6 +39,21 @@ rules:
 - apiGroups: [""]
   resources: ["pods/log"]
   verbs: ["get"]
+---
+# Role for finding the CoreDNS replicas through the kube-dns EndpointSlices in
+# kube-system. The operator queries each replica directly to resolve the DNS
+# names in policies.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: kube-system
+  name: cloud-operator-kube-dns-endpointslices-reader
+  labels:
+    {{- include "cloud-operator.labels" . | nindent 4 }}
+rules:
+- apiGroups: ["discovery.k8s.io"]
+  resources: ["endpointslices"]
+  verbs: ["get", "list", "watch"]
 {{- if (lookup "v1" "Namespace" "" "gke-managed-dpv2-observability") }}
 ---
 # Role to read secrets in the GKE managed observability namespace
