@@ -10,9 +10,14 @@ metadata:
 rules:
 - apiGroups: [""] # "" indicates the core API group
   resources: ["secrets"]
-  # resourceNames: ["onboardingcreds", "clustercreds"]
-  # create: cloud-operator creates the clustercreds Secret when it onboards.
-  verbs: ["create", "get", "list", "patch", "update", "watch"]
+  resourceNames: ["onboardingcreds", "clustercreds"]
+  verbs: ["get", "patch", "update"]
+# cloud-operator creates the clustercreds Secret when it onboards. RBAC can't
+# restrict create by resourceNames, because the name of a new object isn't known
+# when the request is authorized, so create is granted in a separate rule.
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["create"]
 ---
 # Role for reading the hubble-relay-client-certs secret in the kube-system namespace
 apiVersion: rbac.authorization.k8s.io/v1
