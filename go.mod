@@ -3,7 +3,7 @@ module github.com/illumio/cloud-operator
 go 1.27.4
 
 require (
-	github.com/cilium/cilium v1.20.5
+	github.com/cilium/cilium v1.20.6
 	github.com/go-logr/zapr v1.3.0
 	github.com/golang-jwt/jwt/v4 v4.5.2
 	github.com/google/gops v0.3.29
