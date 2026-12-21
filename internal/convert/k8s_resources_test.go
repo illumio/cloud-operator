@@ -855,9 +855,10 @@ func TestConvertToKubernetesServiceData(t *testing.T) {
 					Namespace: "default",
 				},
 				Spec: v1.ServiceSpec{
-					ClusterIPs:     []string{},
-					ExternalIPs:    []string{"192.168.1.1"},
-					LoadBalancerIP: "34.123.45.67", //nolint:staticcheck // deprecated, but existing Services still set it
+					ClusterIPs:  []string{},
+					ExternalIPs: []string{"192.168.1.1"},
+					//lint:ignore SA1019 existing Services still set LoadBalancerIP
+					LoadBalancerIP: "34.123.45.67", //nolint:staticcheck // existing Services still set it
 					Selector:       map[string]string{"app": "web"},
 					Ports: []v1.ServicePort{
 						{
