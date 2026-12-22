@@ -631,8 +631,10 @@ func convertToKubernetesServiceData(obj *unstructured.Unstructured) (*pb.Kuberne
 	}
 
 	ports := convertServicePortsToPorts(service.Spec.Ports)
-	// Combine all IPs
-	combinedIPs := combineIPAddresses(service.Spec.ClusterIPs, service.Spec.ExternalIPs, loadBalancerIngress, service.Spec.LoadBalancerIP)
+	// Combine all IPs. Kubernetes deprecated Spec.LoadBalancerIP, but many
+	// Services still set it, so we still include it in the Service's IPs.
+	//lint:ignore SA1019 existing Services still set LoadBalancerIP
+	combinedIPs := combineIPAddresses(service.Spec.ClusterIPs, service.Spec.ExternalIPs, loadBalancerIngress, service.Spec.LoadBalancerIP) //nolint:staticcheck // existing Services still set it
 
 	// Convert NodePorts to ServicePorts
 	servicePorts := make([]*pb.KubernetesServiceData_ServicePort, len(ports))

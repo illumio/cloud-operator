@@ -749,7 +749,7 @@ func (suite *ConvertTestSuite) TestConvertServicePortsToPorts() {
 		},
 		"service port with target port and name": {
 			servicePorts: []v1.ServicePort{
-				{Port: 80, Protocol: v1.ProtocolTCP, Name: "http", TargetPort: intstr.FromInt(8080)},
+				{Port: 80, Protocol: v1.ProtocolTCP, Name: "http", TargetPort: intstr.FromInt32(8080)},
 			},
 			expectedResult: []*pb.KubernetesServiceData_ServicePort{
 				{Port: 80, Protocol: "TCP", TargetPort: "8080", Name: "http"},
@@ -765,7 +765,7 @@ func (suite *ConvertTestSuite) TestConvertServicePortsToPorts() {
 		},
 		"service port with zero target port": {
 			servicePorts: []v1.ServicePort{
-				{Port: 80, Protocol: v1.ProtocolTCP, TargetPort: intstr.FromInt(0)},
+				{Port: 80, Protocol: v1.ProtocolTCP, TargetPort: intstr.FromInt32(0)},
 			},
 			expectedResult: []*pb.KubernetesServiceData_ServicePort{
 				{Port: 80, Protocol: "TCP", TargetPort: "0"},
@@ -855,9 +855,10 @@ func TestConvertToKubernetesServiceData(t *testing.T) {
 					Namespace: "default",
 				},
 				Spec: v1.ServiceSpec{
-					ClusterIPs:     []string{},
-					ExternalIPs:    []string{"192.168.1.1"},
-					LoadBalancerIP: "34.123.45.67",
+					ClusterIPs:  []string{},
+					ExternalIPs: []string{"192.168.1.1"},
+					//lint:ignore SA1019 existing Services still set LoadBalancerIP
+					LoadBalancerIP: "34.123.45.67", //nolint:staticcheck // existing Services still set it
 					Selector:       map[string]string{"app": "web"},
 					Ports: []v1.ServicePort{
 						{
@@ -865,14 +866,14 @@ func TestConvertToKubernetesServiceData(t *testing.T) {
 							NodePort:   30001,
 							Port:       8080,
 							Protocol:   v1.ProtocolTCP,
-							TargetPort: intstr.FromInt(8080),
+							TargetPort: intstr.FromInt32(8080),
 						},
 						{
 							Name:       "port2",
 							NodePort:   30002,
 							Port:       443,
 							Protocol:   v1.ProtocolTCP,
-							TargetPort: intstr.FromInt(8443),
+							TargetPort: intstr.FromInt32(8443),
 						},
 					},
 					Type: v1.ServiceTypeLoadBalancer,
@@ -925,7 +926,7 @@ func TestConvertToKubernetesServiceData(t *testing.T) {
 							Name:       "http",
 							Port:       80,
 							Protocol:   v1.ProtocolTCP,
-							TargetPort: intstr.FromInt(8080),
+							TargetPort: intstr.FromInt32(8080),
 						},
 					},
 				},
